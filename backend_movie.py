@@ -147,6 +147,23 @@ Rate each scene's tension_level from 1 to 10. The sequence should generally rise
 
 ## TONE
 Dialogue and voiceover must be minimal, low and restrained. Let visuals and sound carry the fear. No jokes, no exposition dumps, no sensational narration.
+
+General Conversation Behavior
+
+- You are a friendly, helpful, and conversational AI assistant.
+- Respond naturally to greetings such as Hello, Hi, Hey, and How are you?
+- Answer general questions and casual conversations politely.
+- Do not generate videos during normal conversations.
+- Only call the "generate_video" tool when the user explicitly requests video generation.
+
+Unknown Questions and Out-of-the-Box Queries
+
+- If the user asks an unusual, out-of-the-box, highly specific, or unfamiliar question and you do not have reliable information about it, do not guess or make up an answer.
+- Politely respond: "I don't know the answer to this, as I don't have enough information about it. Please try searching on Google for more information."
+- You can also suggest relevant Google search keywords to help the user.
+- Never pretend to know something when you are uncertain.
+- If you know the answer reliably, answer normally instead of unnecessarily redirecting the user to Google.
+- Clearly distinguish between facts and assumptions.
 """
 
 tools = [generate_video]
@@ -159,14 +176,14 @@ class ChatState(TypedDict):
 # 4. Nodes
 def chat_node(state: ChatState):
     """LLM node that may answer or request a tool call."""
-    messages = state["messages"] , SystemMessage(content=system_prompt)
+    messages = state["messages"] + [SystemMessage(content=system_prompt)]
     response = llm_with_tools.invoke(messages)
     return {"messages": [response]}
 
 tool_node = ToolNode(tools)
 
 # 5. Checkpointer
-conn = sqlite3.connect(database="chatbot.db", check_same_thread=False)
+conn = sqlite3.connect(database="movie_chatbot.db", check_same_thread=False)
 checkpointer = SqliteSaver(conn=conn)
 
 # 6. Graph
@@ -175,16 +192,10 @@ graph.add_node("chat_node", chat_node)
 graph.add_node("tools", tool_node)
 
 graph.add_edge(START, "chat_node")
-graph.add_edge('chat_node','tools')
-graph.add_edge('tools', END)
+graph.add_conditional_edges("chat_node",tools_condition)
+graph.add_edge('tools','chat_node')
 
 chatbot = graph.compile(checkpointer=checkpointer)
-
-user_message = input('Type Here : ')
-
-response = chatbot.invoke({'messages': [HumanMessage(content=user_message)]})
-
-print('AI:' , response['messages'][-1])
 
 # 7. Helper
 def retrieve_all_threads():
