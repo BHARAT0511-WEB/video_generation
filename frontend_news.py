@@ -1,6 +1,6 @@
 import streamlit as st
 from backend_news import chatbot, retrieve_all_threads
-from langchain_core.messages import HumanMessage, AIMessage, ToolMessage
+from langchain_core.messages import HumanMessage, AIMessage, ToolMessage, AIMessageChunk
 import uuid
 
 # =========================== Utilities ===========================
@@ -85,7 +85,7 @@ if user_input:
                 stream_mode="messages",
             ):
                 # Lazily create & update the SAME status container when any tool runs
-                if isinstance(message_chunk, ToolMessage):
+                if isinstance(message_chunk, AIMessageChunk):
                     tool_name = getattr(message_chunk, "name", "tool")
                     if status_holder["box"] is None:
                         status_holder["box"] = st.status(
@@ -102,7 +102,7 @@ if user_input:
                 if isinstance(message_chunk, AIMessage):
                     yield message_chunk.content
 
-        ai_message = st.write_stream(ai_only_stream())
+        ai_message = st.write(ai_only_stream())
 
         # Finalize only if a tool was actually used
         if status_holder["box"] is not None:
